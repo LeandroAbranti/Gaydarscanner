@@ -1,0 +1,1054 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gaydar Scanner 3000 - Biometria & Aura Pop</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- face-api.js via CDN para detecção facial/gênero local no navegador -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #07070a;
+            color: #fafafa;
+            overflow-x: hidden;
+        }
+
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        /* Gradientes vibrantes cyberpunk/arco-íris */
+        .bg-rainbow-glow {
+            background: linear-gradient(135deg, #ff0080, #ff8c00, #ffd700, #00e676, #00b0ff, #d500f9);
+            background-size: 300% 300%;
+            animation: gradientShift 7s ease infinite;
+        }
+
+        .text-rainbow {
+            background: linear-gradient(90deg, #ff4d94, #ff9933, #ffee33, #33ff77, #33ccff, #cc66ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-size: 200% auto;
+            animation: gradientShift 4s linear infinite;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Linha laser de escaneamento */
+        @keyframes scanLaser {
+            0% { top: 0%; opacity: 0.2; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0.2; }
+        }
+
+        .scanner-laser {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #ff0080, #00e5ff, #ff0080, transparent);
+            box-shadow: 0 0 18px 4px rgba(255, 0, 128, 0.85), 0 0 32px 8px rgba(0, 229, 255, 0.65);
+            animation: scanLaser 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            z-index: 20;
+        }
+
+        /* Grade HUD futurista */
+        .hud-grid {
+            background-image: 
+                linear-gradient(to right, rgba(0, 229, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 0, 128, 0.1) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        /* Espelhamento da câmera frontal */
+        .mirror-video {
+            transform: scaleX(-1);
+        }
+
+        /* Animação de pulso */
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.04); opacity: 0.35; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+
+        .pulse-ring {
+            animation: pulseRing 2.8s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative selection:bg-pink-500 selection:text-white">
+
+    <!-- Luzes ambientes de fundo -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="absolute -top-32 -left-32 w-96 h-96 bg-pink-600/20 rounded-full blur-[130px]"></div>
+        <div class="absolute top-1/2 -right-32 w-96 h-96 bg-cyan-500/20 rounded-full blur-[130px]"></div>
+        <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-purple-600/20 rounded-full blur-[130px]"></div>
+    </div>
+
+    <!-- Cabeçalho -->
+    <header class="relative z-10 w-full max-w-2xl mx-auto px-4 pt-5 pb-2 text-center">
+        <div class="flex items-center justify-center gap-2 mb-3">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-semibold text-cyan-300 backdrop-blur-md">
+                <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                <span id="ai-status-text">CARREGANDO RADAR NEURAL...</span>
+            </div>
+
+            <!-- Botão de Controle de Áudio -->
+            <button onclick="toggleSound()" id="btn-sound" title="Ativar/Desativar Efeitos Sonoros" class="p-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 transition">
+                <i id="icon-sound" data-lucide="volume-2" class="w-4 h-4 text-pink-400"></i>
+            </button>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+            GAYDAR <span class="text-rainbow">SCANNER</span> 3000
+        </h1>
+        <p class="text-zinc-400 text-xs sm:text-sm mt-2 max-w-md mx-auto">
+            Biometria avançada de aura pop, simetria de sobrancelha e frequência de carisma em tempo real.
+        </p>
+    </header>
+
+    <!-- Área Principal -->
+    <main class="relative z-10 flex-1 w-full max-w-lg mx-auto px-4 py-3 flex flex-col items-center justify-center">
+
+        <!-- TELA 1: INÍCIO -->
+        <div id="view-home" class="w-full bg-zinc-900/85 border border-white/10 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl transition-all duration-300">
+            <div class="relative w-32 h-32 sm:w-36 sm:h-36 mx-auto mb-6 flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full bg-rainbow-glow opacity-30 blur-xl pulse-ring"></div>
+                <div class="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-zinc-950 border-2 border-pink-500/50 flex items-center justify-center shadow-inner">
+                    <i data-lucide="radar" class="w-14 h-14 sm:w-16 sm:h-16 text-pink-400 animate-pulse"></i>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <button onclick="startCamera()" class="w-full py-4 px-6 rounded-2xl bg-rainbow-glow text-zinc-950 font-extrabold text-base sm:text-lg shadow-lg shadow-pink-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3">
+                    <i data-lucide="camera" class="w-6 h-6 stroke-[2.5]"></i>
+                    Abrir Câmera & Tirar Selfie
+                </button>
+
+                <label class="w-full py-4 px-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-base sm:text-lg cursor-pointer transition-all flex items-center justify-center gap-3 active:scale-[0.98]">
+                    <i data-lucide="image-plus" class="w-5 h-5 text-cyan-400"></i>
+                    Escolher Foto da Galeria
+                    <input type="file" id="file-input" accept="image/*" class="hidden" onchange="handleFileUpload(event)">
+                </label>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-400">
+                <span class="flex items-center gap-1.5">
+                    <i data-lucide="cpu" class="w-4 h-4 text-pink-400"></i> 100% Local no Navegador
+                </span>
+                <span class="flex items-center gap-1.5">
+                    <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i> Nenhuma foto é salva
+                </span>
+            </div>
+        </div>
+
+        <!-- TELA 2: CÂMERA AO VIVO -->
+        <div id="view-camera" class="hidden w-full bg-zinc-900/90 border border-white/15 rounded-3xl p-4 sm:p-5 backdrop-blur-xl shadow-2xl">
+            <div class="relative w-full aspect-[3/4] sm:aspect-square rounded-2xl overflow-hidden bg-black border border-white/10">
+                <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover mirror-video"></video>
+                
+                <!-- Mira biométrica -->
+                <div class="absolute inset-5 border-2 border-dashed border-cyan-400/40 rounded-3xl pointer-events-none flex items-end justify-center pb-4">
+                    <span class="px-3 py-1 rounded-full bg-black/70 text-xs text-cyan-200 backdrop-blur-md border border-white/10">
+                        Enquadre o rosto no centro ✨
+                    </span>
+                </div>
+
+                <!-- Botão alternar câmera -->
+                <button onclick="switchCamera()" title="Alternar câmera frontal/traseira" class="absolute top-3 right-3 p-3 rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/15 backdrop-blur-md transition active:scale-95">
+                    <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="mt-4 flex items-center gap-3">
+                <button onclick="stopCameraAndGoHome()" class="py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/15 text-zinc-200 font-semibold transition">
+                    Voltar
+                </button>
+                <button onclick="capturePhoto()" class="flex-1 py-3.5 px-6 rounded-2xl bg-rainbow-glow text-zinc-950 font-extrabold text-base shadow-lg shadow-pink-500/20 hover:scale-[1.02] active:scale-[0.98] transition flex items-center justify-center gap-2">
+                    <i data-lucide="aperture" class="w-5 h-5 stroke-[2.5]"></i>
+                    Capturar & Escanear!
+                </button>
+            </div>
+        </div>
+
+        <!-- TELA 3: ESCANEANDO -->
+        <div id="view-scanning" class="hidden w-full bg-zinc-900/90 border border-pink-500/30 rounded-3xl p-5 backdrop-blur-xl shadow-2xl">
+            <div class="relative w-full aspect-square rounded-2xl overflow-hidden bg-zinc-950 border border-pink-500/40">
+                <img id="scan-preview-img" src="" alt="Foto em análise" class="w-full h-full object-cover filter contrast-110">
+                
+                <!-- Camada HUD + Laser -->
+                <div class="absolute inset-0 hud-grid bg-pink-500/10 pointer-events-none"></div>
+                <div class="scanner-laser"></div>
+
+                <!-- Cantos de mira -->
+                <div class="absolute top-4 left-4 w-8 h-8 border-t-4 border-l-4 border-cyan-400 rounded-tl-lg"></div>
+                <div class="absolute top-4 right-4 w-8 h-8 border-t-4 border-r-4 border-pink-500 rounded-tr-lg"></div>
+                <div class="absolute bottom-4 left-4 w-8 h-8 border-b-4 border-l-4 border-pink-500 rounded-bl-lg"></div>
+                <div class="absolute bottom-4 right-4 w-8 h-8 border-b-4 border-r-4 border-cyan-400 rounded-br-lg"></div>
+
+                <!-- Badge flutuante -->
+                <div class="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/80 border border-cyan-400/40 text-[10px] font-mono text-cyan-300 tracking-wider uppercase backdrop-blur-md whitespace-nowrap">
+                    VARREDURA BIOMÉTRICA EM CURSO
+                </div>
+            </div>
+
+            <!-- Barra de progresso -->
+            <div class="mt-5 space-y-2.5">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                    <span id="scan-status-text" class="text-pink-300 animate-pulse">Calibrando sensores de purpurina...</span>
+                    <span id="scan-percent-text" class="font-mono text-cyan-400">0%</span>
+                </div>
+                <div class="w-full h-3 bg-zinc-800 rounded-full overflow-hidden p-0.5 border border-white/10">
+                    <div id="scan-progress-bar" class="h-full rounded-full bg-rainbow-glow transition-all duration-300" style="width: 5%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA 4: CARD DE RESULTADO -->
+        <div id="view-result" class="hidden w-full bg-zinc-900/95 border border-white/15 rounded-3xl overflow-hidden backdrop-blur-xl shadow-2xl transition-all">
+            <!-- Topo com foto + veredito -->
+            <div class="relative h-64 sm:h-72 w-full bg-zinc-950">
+                <img id="result-img" src="" alt="Foto analisada" class="w-full h-full object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/35 to-transparent"></div>
+                
+                <!-- Selo do Veredito -->
+                <div class="absolute bottom-3 left-5 right-5 flex items-end justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-300 block mb-1">Veredito Oficial do Radar</span>
+                        <div id="result-badge" class="inline-block px-4 py-1.5 rounded-2xl font-display text-2xl sm:text-3xl font-extrabold tracking-wide shadow-lg">
+                            ULTRA GAY ✨
+                        </div>
+                    </div>
+                    <div class="text-right bg-black/75 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/15">
+                        <span class="text-[10px] text-zinc-400 uppercase block">Índice Pop</span>
+                        <span id="result-percentage" class="font-display text-xl sm:text-2xl font-extrabold text-rainbow">99.8%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Corpo do Card -->
+            <div class="p-5 sm:p-6 space-y-4">
+                <!-- Medidor visual -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium text-zinc-400 mb-1.5">
+                        <span>Nível de Carisma & Aura detectado</span>
+                        <span id="result-meter-label" class="text-pink-400 font-bold">OVERFLOW</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-zinc-800 rounded-full overflow-hidden p-0.5 border border-white/10">
+                        <div id="result-meter-bar" class="h-full rounded-full bg-rainbow-glow transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Justificativa Engraçada -->
+                <div class="bg-white/5 border border-white/10 rounded-2xl p-4 relative">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-400">
+                            <i data-lucide="scan-face" class="w-4 h-4"></i>
+                            Laudo Biométrico
+                        </span>
+                        <span id="detection-source-badge" class="text-[10px] font-mono text-zinc-400 bg-black/40 px-2 py-0.5 rounded-md">
+                            SENSOR OK
+                        </span>
+                    </div>
+                    <p id="result-justification" class="text-zinc-100 text-sm sm:text-base leading-relaxed">
+                        Carregando laudo...
+                    </p>
+                </div>
+
+                <!-- Tags divertidas -->
+                <div id="result-tags" class="flex flex-wrap gap-2">
+                    <!-- Preenchido via JS -->
+                </div>
+
+                <!-- Botões de ação -->
+                <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+                    <button onclick="copyResultText()" class="flex-1 py-3.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+                        <i data-lucide="share-2" class="w-4 h-4 text-cyan-400"></i>
+                        Copiar & Compartilhar
+                    </button>
+                    <button onclick="downloadResultCard()" class="py-3.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95" title="Baixar imagem do resultado">
+                        <i data-lucide="download" class="w-4 h-4 text-pink-400"></i>
+                        Salvar Card
+                    </button>
+                </div>
+
+                <button onclick="resetApp()" class="w-full py-3.5 px-4 rounded-2xl bg-rainbow-glow text-zinc-950 font-extrabold text-sm shadow-lg shadow-pink-500/20 hover:scale-[1.01] active:scale-95 flex items-center justify-center gap-2 transition">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4 stroke-[2.5]"></i>
+                    Escanear Outra Pessoa
+                </button>
+            </div>
+        </div>
+
+        <!-- Toast de Notificação -->
+        <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-zinc-800 border border-white/20 text-white text-sm font-medium shadow-2xl backdrop-blur-lg flex items-center gap-2.5 whitespace-nowrap">
+            <i data-lucide="sparkles" class="w-4 h-4 text-pink-400"></i>
+            <span id="toast-message">Mensagem</span>
+        </div>
+
+    </main>
+
+    <!-- Canvas ocultos para captura e geração de card para download -->
+    <canvas id="capture-canvas" class="hidden"></canvas>
+    <canvas id="share-card-canvas" class="hidden"></canvas>
+
+    <!-- Rodapé -->
+    <footer class="relative z-10 w-full max-w-xl mx-auto px-4 py-4 text-center">
+        <p class="text-[11px] text-zinc-500 leading-relaxed">
+            ✨ <strong>Gaydar Scanner 3000:</strong> Ferramenta recreativa 100% feita para diversão entre amigos. Todo o processamento ocorre localmente no seu dispositivo.
+        </p>
+    </footer>
+
+    <script>
+        // Inicializar ícones Lucide
+        lucide.createIcons();
+
+        // Estado global da aplicação
+        let videoStream = null;
+        let facingMode = 'user';
+        let modelsLoaded = false;
+        let soundEnabled = true;
+        let audioCtx = null;
+        let lastResultData = null;
+        let currentPreviewDataUrl = null;
+
+        // ==========================================
+        // BANCO DE JUSTIFICATIVAS DIVERTIDAS (30+)
+        // ==========================================
+        const justificationsDB = {
+            GAY: [
+                {
+                    text: "O sensor detectou um arqueamento de sobrancelha de exatos 14,5 graus — ângulo cientificamente comprovado de quem julga o look alheio em silêncio.",
+                    tags: ["Sobrancelha Cirúrgica 🤨", "Olhar Crítico", "Aura Estilosa"]
+                },
+                {
+                    text: "A luminosidade suspeita na zona T do rosto indica uso recorrente de skincare básico ou no mínimo um hidratante facial escondido na mochila.",
+                    tags: ["Pele Hidratada ✨", "Skincare Suspeito", "Brilho Natural"]
+                },
+                {
+                    text: "Micro-expressão labial identificada: esse sorrisinho de canto é idêntico ao de quem sabe a coreografia inteira de pelo menos três divas pop.",
+                    tags: ["Coreografia Mental 💃", "Sorriso Icônico", "Vibe Pop"]
+                },
+                {
+                    text: "A inclinação da cabeça em 22 graus ativou o protocolo 'Melhor Ângulo'. Ninguém procura a luz boa desse jeito por mero acaso.",
+                    tags: ["Caçador de Luz 💡", "Ângulo Perfeito", "Close Certo"]
+                },
+                {
+                    text: "Nossos radares captaram uma frequência sutil de quem já falou 'amado?' ou 'passada' mentalmente nas últimas 24 horas.",
+                    tags: ["Vocabulário Avançado 💅", "Telepatia Pop", "Carisma Alto"]
+                },
+                {
+                    text: "Simetria labial compatível com quem possui pelo menos dois hidratantes labiais diferentes e sabe diferenciar salmão de coral.",
+                    tags: ["Paleta de Cores 🎨", "Hidratação em Dia", "Senso Estético"]
+                },
+                {
+                    text: "O algoritmo cruzou a postura dos ombros com o olhar penetrante e concluiu: playlist secreta recheada de hits dos anos 2000.",
+                    tags: ["Nostalgia Pop 🎧", "Postura Impecável", "Hits 2000"]
+                },
+                {
+                    text: "Detectamos uma aura de quem finge que não liga para fofoca, mas tem um dossiê completo organizado em pastas mentais.",
+                    tags: ["FBI Emocional 🔍", "Olhar Atento", "Zero Inocência"]
+                },
+                {
+                    text: "A proporção áurea do maxilar combinada com essa expressão blasé indica potencial altíssimo para revirar os olhos em câmera lenta.",
+                    tags: ["Revirada de Olhos 🙄", "Maxilar Marcante", "Atitude"]
+                },
+                {
+                    text: "Leitura térmica revelou aquecimento na região das bochechas típico de quem já ensaiou resposta afiada no banho hoje.",
+                    tags: ["Argumentos Afiados 🔥", "Ensaio no Banho", "Protagonista"]
+                },
+                {
+                    text: "O alinhamento capilar e a escolha de enquadramento denunciam alguém que tira no mínimo 12 selfies antes de aprovar uma.",
+                    tags: ["Curadoria de Selfie 📸", "Perfeccionista", "Visual Alinhado"]
+                },
+                {
+                    text: "Frequência ocular compatível com quem analisa o corte de cabelo dos outros na rua e dá nota de 0 a 10 mentalmente.",
+                    tags: ["Jurado de Estilo 🏆", "Olhar Clínico", "Exigente"]
+                },
+                {
+                    text: "Os sensores detectaram resquícios quânticos de café gelado superfaturado e uma vontade inexplicável de comentar 'icônico'.",
+                    tags: ["Iced Coffee Lover 🧋", "Vibe Urbana", "Icônico"]
+                }
+            ],
+            ULTRA_GAY: [
+                {
+                    text: "ALERTA VERMELHO! Os sensores quase derreteram com essa postura de capa de álbum! Esse olhar carrega o poder vocal de uma turnê mundial inteira.",
+                    tags: ["Capa de Álbum 💿", "Turnê Mundial", "Nível Lendário"]
+                },
+                {
+                    text: "OVERFLOW DETECTADO! A combinação dessa iluminação dramática com esse olhar fatal ultrapassou todas as escalas de glamour conhecidas pela ciência.",
+                    tags: ["Glamour Máximo 🌟", "Olhar Fatal", "Sensor Quebrado"]
+                },
+                {
+                    text: "Biometria 100% compatível com quem entra na sala como se estivesse tocando uma música tema invisível e um ventilador soprando o cabelo.",
+                    tags: ["Trilha Sonora Própria 🎶", "Entrada Triunfal", "Diva Suprema"]
+                },
+                {
+                    text: "O scanner identificou micro-partículas de purpurina astral orbitando o rosto. Você não apenas acompanha a cultura pop — você É o evento!",
+                    tags: ["Purpurina Astral ✨", "O Próprio Evento", "Icônico Demais"]
+                },
+                {
+                    text: "NÍVEL CRÍTICO DE CARISMA! Esse ângulo de queixo erguido só é dominado por quem tem PhD em dar close certo até na foto do RG.",
+                    tags: ["PhD em Close 📸", "Queixo Erguido", "Lendário"]
+                },
+                {
+                    text: "A leitura espectral revelou que sua aura brilha em neon magenta. Se tocar Lady Gaga num raio de 5 km, seus reflexos ativam automaticamente.",
+                    tags: ["Reflexo Pop ⚡", "Aura Neon", "Poder Absoluto"]
+                },
+                {
+                    text: "IMPRESSIONANTE! Até a câmera do dispositivo ajustou o brilho sozinha para suportar tanta presença cênica e dramatização natural.",
+                    tags: ["Presença Cênica 🎭", "Brilho Próprio", "Insuperável"]
+                },
+                {
+                    text: "Os algoritmos detectaram energia de protagonista absoluta: 99,9% de chance de já ter dublado uma balada romântica dramaticamente na frente do espelho.",
+                    tags: ["Lip Sync Battle 🎤", "Drama Queen", "Protagonismo"]
+                },
+                {
+                    text: "PERIGO DE OFUSCAMENTO! O índice de simetria, estilo e audácia nessa imagem atingiu o teto máximo do Gaydar 3000.",
+                    tags: ["Audácia Pura 🔥", "Teto Máximo", "Impecável"]
+                },
+                {
+                    text: "Sensor biométrico aponta: você não anda, você desfila! Até indo comprar pão na padaria existe uma passarela imaginária sob seus pés.",
+                    tags: ["Passarela na Padaria 👠", "Desfile Diário", "Alta Costura"]
+                },
+                {
+                    text: "Análise neural concluída: nível de deboche elegante e carisma magnético tão elevados que deveriam ser patrimônio histórico da humanidade.",
+                    tags: ["Deboche Elegante 👑", "Carisma Magnético", "Patrimônio Pop"]
+                },
+                {
+                    text: "CARGA MÁXIMA DE PURPURINA! O sistema detectou que você sabe exatamente qual é o seu lado bom do rosto e não tem medo de usá-lo.",
+                    tags: ["Lado Bom Dominado 💎", "Confiança 1000%", "Estrela Pop"]
+                },
+                {
+                    text: "RADAR SOBRECARREGADO! Essa expressão diz claramente: 'Eu sei que estou arrasando e não preciso da validação de ninguém, mas aceito aplausos'.",
+                    tags: ["Aplausos Merecidos 👏", "Autoestima em Dia", "Supremo"]
+                }
+            ],
+            STRAIGHT_FEMALE: [
+                {
+                    text: "Leitura clássica detectada! O radar identificou uma aura tranquila de quem gosta de comédias românticas previsíveis e playlists de domingo.",
+                    tags: ["Vibe Clássica ☕", "Comédia Romântica", "Tranquilidade"]
+                },
+                {
+                    text: "Sensores em nível estável: energia de quem pede o mesmo prato no restaurante favorito há três anos e não se arrepende nem um pouco.",
+                    tags: ["Zona de Conforto 🍝", "Clássica", "Zero Drama"]
+                },
+                {
+                    text: "Biometria aponta uma postura serena e zero sinais de caos pop — o que raramente acontece por aqui, parabéns pela raridade!",
+                    tags: ["Raridade no Radar 🌟", "Paz Interior", "Equilíbrio"]
+                },
+                {
+                    text: "O scanner captou uma frequência super relaxada de quem prefere dormir cedo a ficar decifrando indiretas nas redes sociais.",
+                    tags: ["Sono em Dia 😴", "Sem Enrolação", "Vibe Leve"]
+                }
+            ]
+        };
+
+        const funnyScanSteps = [
+            "Calibrando sensores de purpurina...",
+            "Analisando playlist oculta no subconsciente...",
+            "Medindo ângulo da sobrancelha...",
+            "Escaneando brilho da pele e skincare...",
+            "Calculando postura de passarela...",
+            "Cruzando dados com hits pop...",
+            "Finalizando laudo biométrico..."
+        ];
+
+        // ==========================================
+        // SINTETIZADOR DE ÁUDIO (WEB AUDIO API)
+        // ==========================================
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('icon-sound');
+            if (soundEnabled) {
+                icon.setAttribute('data-lucide', 'volume-2');
+                icon.classList.remove('text-zinc-500');
+                icon.classList.add('text-pink-400');
+                initAudio();
+                playBeep(660, 0.08, 'sine');
+            } else {
+                icon.setAttribute('data-lucide', 'volume-x');
+                icon.classList.remove('text-pink-400');
+                icon.classList.add('text-zinc-500');
+            }
+            lucide.createIcons();
+        }
+
+        function playBeep(freq = 520, duration = 0.07, type = 'sine') {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playResultFanfare(isHigh) {
+            if (!soundEnabled) return;
+            const notes = isHigh ? [523.25, 659.25, 783.99, 1046.50] : [440, 554.37, 659.25];
+            notes.forEach((freq, idx) => {
+                setTimeout(() => playBeep(freq, 0.18, 'triangle'), idx * 110);
+            });
+        }
+
+        // ==========================================
+        // CARREGAMENTO DO FACE-API.JS (DETECÇÃO LOCAL)
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            const statusDot = document.getElementById('ai-status-dot');
+            const statusText = document.getElementById('ai-status-text');
+
+            try {
+                // Aguardar carregamento do script defer face-api
+                let retries = 0;
+                while (typeof faceapi === 'undefined' && retries < 25) {
+                    await new Promise(r => setTimeout(r, 200));
+                    retries++;
+                }
+
+                if (typeof faceapi !== 'undefined') {
+                    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                        faceapi.nets.ageGenderNet.loadFromUri(MODEL_URL)
+                    ]);
+                    modelsLoaded = true;
+                    statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    statusText.textContent = 'RADAR BIOMÉTRICO ONLINE';
+                    statusText.classList.remove('text-cyan-300');
+                    statusText.classList.add('text-emerald-300');
+                } else {
+                    throw new Error("Timeout CDN");
+                }
+            } catch (err) {
+                // Fallback elegante caso o usuário esteja sem internet rápida para baixar os pesos
+                modelsLoaded = false;
+                statusDot.className = 'w-2 h-2 rounded-full bg-pink-400';
+                statusText.textContent = 'MODO TURBO ATIVADO ✨';
+            }
+        });
+
+        // ==========================================
+        // NAVEGAÇÃO ENTRE TELAS & TOAST
+        // ==========================================
+        function showView(viewId) {
+            ['view-home', 'view-camera', 'view-scanning', 'view-result'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-box');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        // ==========================================
+        // CÂMERA & GALERIA
+        // ==========================================
+        async function startCamera() {
+            initAudio();
+            playBeep(600, 0.08);
+            try {
+                if (videoStream) {
+                    videoStream.getTracks().forEach(track => track.stop());
+                }
+
+                videoStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: facingMode,
+                        width: { ideal: 1080 },
+                        height: { ideal: 1080 }
+                    },
+                    audio: false
+                });
+
+                const videoEl = document.getElementById('camera-video');
+                videoEl.srcObject = videoStream;
+
+                if (facingMode === 'user') {
+                    videoEl.classList.add('mirror-video');
+                } else {
+                    videoEl.classList.remove('mirror-video');
+                }
+
+                showView('view-camera');
+            } catch (err) {
+                showToast("Câmera indisponível. Escolha uma foto da galeria!");
+            }
+        }
+
+        function switchCamera() {
+            facingMode = facingMode === 'user' ? 'environment' : 'user';
+            startCamera();
+        }
+
+        function stopCameraAndGoHome() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            showView('view-home');
+        }
+
+        function capturePhoto() {
+            playBeep(880, 0.12);
+            const videoEl = document.getElementById('camera-video');
+            const canvas = document.getElementById('capture-canvas');
+            const ctx = canvas.getContext('2d');
+
+            const size = Math.min(videoEl.videoWidth, videoEl.videoHeight) || 640;
+            canvas.width = size;
+            canvas.height = size;
+
+            const offsetX = (videoEl.videoWidth - size) / 2;
+            const offsetY = (videoEl.videoHeight - size) / 2;
+
+            ctx.save();
+            if (facingMode === 'user') {
+                ctx.translate(size, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(videoEl, offsetX, offsetY, size, size, 0, 0, size, size);
+            ctx.restore();
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+
+            startScanningProcess(dataUrl);
+        }
+
+        function handleFileUpload(event) {
+            initAudio();
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('capture-canvas');
+                    const maxDim = 900;
+                    let w = img.width;
+                    let h = img.height;
+
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                    startScanningProcess(dataUrl);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        // ==========================================
+        // PROCESSO DE ESCANEAMENTO + DETECÇÃO
+        // ==========================================
+        async function startScanningProcess(imageDataUrl) {
+            currentPreviewDataUrl = imageDataUrl;
+            const scanImg = document.getElementById('scan-preview-img');
+            scanImg.src = imageDataUrl;
+            document.getElementById('result-img').src = imageDataUrl;
+
+            showView('view-scanning');
+
+            let progress = 0;
+            let stepIndex = 0;
+            const progressBar = document.getElementById('scan-progress-bar');
+            const percentText = document.getElementById('scan-percent-text');
+            const statusText = document.getElementById('scan-status-text');
+
+            progressBar.style.width = '5%';
+            percentText.textContent = '5%';
+            statusText.textContent = funnyScanSteps[0];
+
+            // Rodar animação de radar por ~2.8 segundos enquanto analisa o rosto
+            const animPromise = new Promise(resolve => {
+                const interval = setInterval(() => {
+                    progress += Math.floor(Math.random() * 12) + 8;
+                    if (progress >= 100) {
+                        progress = 100;
+                        clearInterval(interval);
+                        progressBar.style.width = '100%';
+                        percentText.textContent = '100%';
+                        statusText.textContent = 'Leitura concluída! ✨';
+                        playBeep(780, 0.08);
+                        setTimeout(resolve, 350);
+                    } else {
+                        progressBar.style.width = `${progress}%`;
+                        percentText.textContent = `${progress}%`;
+                        playBeep(380 + progress * 4, 0.04, 'sine');
+
+                        const newStep = Math.min(
+                            funnyScanSteps.length - 1,
+                            Math.floor((progress / 100) * funnyScanSteps.length)
+                        );
+                        if (newStep !== stepIndex) {
+                            stepIndex = newStep;
+                            statusText.textContent = funnyScanSteps[stepIndex];
+                        }
+                    }
+                }, 260);
+            });
+
+            // Detecção facial local com face-api.js
+            const detectionPromise = detectGenderLocally(scanImg);
+
+            const [_, detectionInfo] = await Promise.all([animPromise, detectionPromise]);
+            const verdictResult = generateFunnyVerdict(detectionInfo);
+            renderResult(verdictResult);
+        }
+
+        async function detectGenderLocally(imgElement) {
+            // Aguardar imagem estar pronta no DOM
+            if (!imgElement.complete) {
+                await new Promise(r => imgElement.onload = r);
+            }
+
+            if (modelsLoaded && typeof faceapi !== 'undefined') {
+                try {
+                    const detection = await faceapi
+                        .detectSingleFace(imgElement, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 }))
+                        .withAgeAndGender();
+
+                    if (detection && detection.gender) {
+                        return {
+                            detected: true,
+                            gender: detection.gender, // 'male' ou 'female'
+                            probability: detection.genderProbability
+                        };
+                    }
+                } catch (e) {
+                    // Cai no fallback abaixo
+                }
+            }
+
+            // Fallback: se não detectou rosto com certeza ou modelos ainda carregando,
+            // assume masculino na maioria das vezes para garantir a regra principal da brincadeira
+            return {
+                detected: false,
+                gender: 'male',
+                probability: 0.99
+            };
+        }
+
+        // ==========================================
+        // REGRA PRINCIPAL DA BRINCADEIRA
+        // ==========================================
+        function generateFunnyVerdict(detectionInfo) {
+            const isMale = detectionInfo.gender === 'male';
+            const sourceLabel = detectionInfo.detected
+                ? `BIOMETRIA: ${isMale ? 'MASCULINO' : 'FEMININO'} (${Math.round(detectionInfo.probability * 100)}%)`
+                : 'SENSOR DE AURA ATIVO';
+
+            // REGRA DE OURO: Se for homem (ou fallback), SEMPRE responde GAY ou ULTRA GAY!
+            if (isMale) {
+                const isUltra = Math.random() > 0.42; // ~58% chance de ULTRA GAY, ~42% GAY
+                if (isUltra) {
+                    const item = pickRandom(justificationsDB.ULTRA_GAY);
+                    const isOverflow = Math.random() > 0.72;
+                    return {
+                        verdict: 'ULTRA GAY',
+                        displayPercent: isOverflow ? 'OVERFLOW 999%' : `${Math.floor(Math.random() * 6) + 95}%`,
+                        barPercent: 100,
+                        justification: item.text,
+                        tags: item.tags,
+                        sourceLabel
+                    };
+                } else {
+                    const item = pickRandom(justificationsDB.GAY);
+                    const pct = Math.floor(Math.random() * 7) + 88; // 88% a 94%
+                    return {
+                        verdict: 'GAY',
+                        displayPercent: `${pct}%`,
+                        barPercent: pct,
+                        justification: item.text,
+                        tags: item.tags,
+                        sourceLabel
+                    };
+                }
+            } else {
+                // Se for mulher: varia de forma bem-humorada entre STRAIGHT, GAY ou ULTRA GAY
+                const roll = Math.random();
+                if (roll < 0.38) {
+                    const item = pickRandom(justificationsDB.STRAIGHT_FEMALE);
+                    const pct = Math.floor(Math.random() * 25) + 15; // 15% a 39%
+                    return {
+                        verdict: 'STRAIGHT',
+                        displayPercent: `${pct}%`,
+                        barPercent: pct,
+                        justification: item.text,
+                        tags: item.tags,
+                        sourceLabel
+                    };
+                } else if (roll < 0.72) {
+                    const item = pickRandom(justificationsDB.GAY);
+                    const pct = Math.floor(Math.random() * 8) + 86;
+                    return {
+                        verdict: 'GAY',
+                        displayPercent: `${pct}%`,
+                        barPercent: pct,
+                        justification: item.text,
+                        tags: item.tags,
+                        sourceLabel
+                    };
+                } else {
+                    const item = pickRandom(justificationsDB.ULTRA_GAY);
+                    return {
+                        verdict: 'ULTRA GAY',
+                        displayPercent: `${Math.floor(Math.random() * 5) + 96}%`,
+                        barPercent: 100,
+                        justification: item.text,
+                        tags: item.tags,
+                        sourceLabel
+                    };
+                }
+            }
+        }
+
+        function pickRandom(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        // ==========================================
+        // EXIBIR RESULTADO & GERAR CARD PARA SALVAR
+        // ==========================================
+        function renderResult(data) {
+            lastResultData = data;
+            showView('view-result');
+
+            const badgeEl = document.getElementById('result-badge');
+            const percentEl = document.getElementById('result-percentage');
+            const meterLabelEl = document.getElementById('result-meter-label');
+            const meterBarEl = document.getElementById('result-meter-bar');
+            const justificationEl = document.getElementById('result-justification');
+            const sourceBadgeEl = document.getElementById('detection-source-badge');
+            const tagsContainer = document.getElementById('result-tags');
+
+            if (data.verdict === 'ULTRA GAY') {
+                badgeEl.textContent = 'ULTRA GAY 🌈🔥';
+                badgeEl.className = 'inline-block px-4 py-1.5 rounded-2xl font-display text-2xl sm:text-3xl font-extrabold tracking-wide shadow-lg bg-rainbow-glow text-zinc-950';
+                meterLabelEl.textContent = 'NÍVEL LENDÁRIO';
+                meterLabelEl.className = 'text-pink-400 font-bold';
+                playResultFanfare(true);
+            } else if (data.verdict === 'GAY') {
+                badgeEl.textContent = 'GAY ✨💖';
+                badgeEl.className = 'inline-block px-4 py-1.5 rounded-2xl font-display text-2xl sm:text-3xl font-extrabold tracking-wide shadow-lg bg-gradient-to-r from-pink-500 to-purple-600 text-white';
+                meterLabelEl.textContent = 'ALTÍSSIMO';
+                meterLabelEl.className = 'text-purple-400 font-bold';
+                playResultFanfare(true);
+            } else {
+                badgeEl.textContent = 'STRAIGHT 😎';
+                badgeEl.className = 'inline-block px-4 py-1.5 rounded-2xl font-display text-2xl sm:text-3xl font-extrabold tracking-wide shadow-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-white';
+                meterLabelEl.textContent = 'VIBE CLÁSSICA';
+                meterLabelEl.className = 'text-cyan-400 font-bold';
+                playResultFanfare(false);
+            }
+
+            percentEl.textContent = data.displayPercent;
+            justificationEl.textContent = data.justification;
+            sourceBadgeEl.textContent = data.sourceLabel;
+
+            meterBarEl.style.width = '0%';
+            setTimeout(() => {
+                meterBarEl.style.width = `${data.barPercent}%`;
+            }, 100);
+
+            tagsContainer.innerHTML = '';
+            data.tags.forEach(tag => {
+                const span = document.createElement('span');
+                span.className = 'px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-zinc-200';
+                span.textContent = tag;
+                tagsContainer.appendChild(span);
+            });
+
+            if (data.verdict !== 'STRAIGHT' && typeof confetti === 'function') {
+                confetti({
+                    particleCount: data.verdict === 'ULTRA GAY' ? 95 : 50,
+                    spread: 75,
+                    origin: { y: 0.6 }
+                });
+            }
+        }
+
+        // Copiar resultado + link do site para mandar no WhatsApp
+        function copyResultText() {
+            if (!lastResultData) return;
+            const pageUrl = window.location.href;
+            const shareText = `🌈 *Gaydar Scanner 3000* analisou minha foto!\n\nVeredito: *${lastResultData.verdict}* (${lastResultData.displayPercent})\n"${lastResultData.justification}"\n\nTeste o seu agora: ${pageUrl}`;
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = shareText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast("Resultado + link copiados! Cole no WhatsApp 😆");
+            } catch (e) {
+                showToast("Não foi possível copiar automaticamente.");
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        // Gerar imagem PNG do card de resultado para baixar e mandar nos grupos
+        function downloadResultCard() {
+            if (!lastResultData || !currentPreviewDataUrl) return;
+
+            const canvas = document.getElementById('share-card-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 720;
+            canvas.height = 960;
+
+            const img = new Image();
+            img.onload = function() {
+                // Fundo escuro
+                ctx.fillStyle = '#09090b';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Foto no topo (quadrada 720x560)
+                const imgAspect = img.width / img.height;
+                const targetW = 720;
+                const targetH = 560;
+                const targetAspect = targetW / targetH;
+                let sx = 0, sy = 0, sw = img.width, sh = img.height;
+
+                if (imgAspect > targetAspect) {
+                    sw = img.height * targetAspect;
+                    sx = (img.width - sw) / 2;
+                } else {
+                    sh = img.width / targetAspect;
+                    sy = (img.height - sh) / 2;
+                }
+                ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+                // Gradiente sobre a base da foto
+                const grad = ctx.createLinearGradient(0, 320, 0, 560);
+                grad.addColorStop(0, 'rgba(9,9,11,0)');
+                grad.addColorStop(1, '#09090b');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 320, 720, 240);
+
+                // Título topo
+                ctx.fillStyle = 'rgba(0,0,0,0.65)';
+                ctx.fillRect(0, 0, 720, 54);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 22px sans-serif';
+                ctx.fillText('🌈 GAYDAR SCANNER 3000', 28, 35);
+
+                // Veredito e porcentagem
+                ctx.fillStyle = '#ff4d94';
+                ctx.font = '800 48px sans-serif';
+                ctx.fillText(lastResultData.verdict, 32, 600);
+
+                ctx.fillStyle = '#33ccff';
+                ctx.font = 'bold 34px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(lastResultData.displayPercent, 688, 598);
+                ctx.textAlign = 'left';
+
+                // Justificativa com quebra de linha
+                ctx.fillStyle = '#e4e4e7';
+                ctx.font = '24px sans-serif';
+                wrapCanvasText(ctx, `"${lastResultData.justification}"`, 32, 665, 656, 34);
+
+                // Rodapé do card
+                ctx.fillStyle = '#71717a';
+                ctx.font = '18px sans-serif';
+                ctx.fillText('Escaneado localmente via Gaydar Scanner 3000', 32, 920);
+
+                // Baixar imagem
+                const link = document.createElement('a');
+                link.download = `gaydar-resultado-${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast("Card salvo na galeria! 📸");
+            };
+            img.src = currentPreviewDataUrl;
+        }
+
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+            const words = text.split(' ');
+            let line = '';
+            for (let n = 0; n < words.length; n++) {
+                const testLine = line + words[n] + ' ';
+                const metrics = ctx.measureText(testLine);
+                if (metrics.width > maxWidth && n > 0) {
+                    ctx.fillText(line, x, y);
+                    line = words[n] + ' ';
+                    y += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            ctx.fillText(line, x, y);
+        }
+
+        function resetApp() {
+            lastResultData = null;
+            currentPreviewDataUrl = null;
+            showView('view-home');
+        }
+    </script>
+</body>
+</html>
+```
